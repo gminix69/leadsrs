@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo - Relógio Store</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuração de Cores -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            light: '#F1F5F9',
+                            primary: '#5A80A0', // Azul Petróleo
+                            dark: '#334E68',
+                            sidebar: '#1e293b'
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.2s ease-out forwards',
+                        'slide-up': 'slideUp 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Moment.js para datas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/locale/pt-br.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .status-badge { @apply px-2 py-1 rounded-full text-xs font-bold uppercase tracking-wide; }
+        
+        /* Scrollbar fina */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="antialiased h-screen flex overflow-hidden">
+
+    <!-- TELA DE LOGIN (SIMULADA) -->
+    <div id="login-screen" class="fixed inset-0 bg-slate-900 z-50 flex items-center justify-center">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md text-center animate-slide-up">
+            <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="lock" class="w-8 h-8 text-slate-700"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">Acesso Restrito</h2>
+            <p class="text-slate-500 mb-6">Digite a senha de administrador para acessar os leads.</p>
+            
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <input type="password" id="admin-pass" class="w-full p-3 border border-slate-300 rounded-lg text-center text-lg tracking-widest focus:border-brand-primary outline-none" placeholder="Senha">
+                <button type="submit" class="w-full bg-brand-dark hover:bg-brand-primary text-white font-bold py-3 rounded-lg transition-all">Entrar</button>
+            </form>
+            <p class="text-xs text-slate-400 mt-4">Senha padrão para teste: <strong>admin</strong></p>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-800 text-white flex-col hidden md:flex shadow-xl z-10">
+        <div class="p-6 border-b border-slate-700">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="shield" class="w-6 h-6 text-brand-primary"></i>
+                Gestão CRM
+            </h1>
+            <p class="text-xs text-slate-400 mt-1">Relógio Store</p>
+        </div>
+        
+        <nav class="flex-1 p-4 space-y-2">
+            <button onclick="filterLeads('all')" class="w-full flex items-center gap-3 px-4 py-3 bg-slate-700/50 text-white rounded-lg hover:bg-slate-700 transition-all">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                Todos os Leads
+            </button>
+            <button onclick="filterLeads('pendente')" class="w-full flex items-center gap-3 px-4 py-3 text-slate-400 hover:bg-slate-700 hover:text-white rounded-lg transition-all">
+                <i data-lucide="clock" class="w-5 h-5"></i>
+                Pendentes
+            </button>
+            <button onclick="filterLeads('atendido')" class="w-full flex items-center gap-3 px-4 py-3 text-slate-400 hover:bg-slate-700 hover:text-white rounded-lg transition-all">
+                <i data-lucide="check-circle" class="w-5 h-5"></i>
+                Aprovados
+            </button>
+            <button onclick="filterLeads('dropshipping')" class="w-full flex items-center gap-3 px-4 py-3 text-slate-400 hover:bg-slate-700 hover:text-white rounded-lg transition-all">
+                <i data-lucide="package" class="w-5 h-5"></i>
+                Dropshipping
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-slate-700">
+            <button onclick="location.reload()" class="flex items-center gap-2 text-sm text-slate-400 hover:text-white">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Sair
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <!-- TOP BAR -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm z-20">
+            <h2 id="page-title" class="text-lg font-bold text-slate-700">Visão Geral</h2>
+            
+            <!-- BANNER DE MODO DEMO -->
+            <div id="demo-banner" class="hidden bg-orange-100 text-orange-800 px-4 py-1 rounded-full text-xs font-bold flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                Modo Demonstração (Sem conexão com banco)
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <p class="text-sm font-bold text-slate-700">Admin</p>
+                    <p class="text-xs text-slate-500">Online</p>
+                </div>
+                <div class="w-10 h-10 bg-brand-primary rounded-full flex items-center justify-center text-white font-bold shadow-md ring-2 ring-slate-100">A</div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD CONTENT -->
+        <div class="flex-1 overflow-auto p-6 scroll-smooth">
+            
+            <!-- KPI CARDS -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="p-2 bg-blue-50 rounded-lg text-blue-600"><i data-lucide="users" class="w-6 h-6"></i></div>
+                        <span class="text-xs font-bold text-slate-400 uppercase">Total</span>
+                    </div>
+                    <h3 id="kpi-total" class="text-3xl font-bold text-slate-800">0</h3>
+                    <p class="text-xs text-slate-500 mt-1">Leads cadastrados</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="p-2 bg-yellow-50 rounded-lg text-yellow-600"><i data-lucide="clock" class="w-6 h-6"></i></div>
+                        <span class="text-xs font-bold text-slate-400 uppercase">Pendentes</span>
+                    </div>
+                    <h3 id="kpi-pending" class="text-3xl font-bold text-slate-800">0</h3>
+                    <p class="text-xs text-slate-500 mt-1">Aguardando contato</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                    <div class="bg-green-50 p-2 rounded-lg w-fit mb-4 text-green-600"><i data-lucide="check-circle-2" class="w-6 h-6"></i></div>
+                    <h3 id="kpi-approved" class="text-3xl font-bold text-slate-800">0</h3>
+                    <p class="text-xs text-slate-500 mt-1">Leads Atendidos</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                    <div class="bg-red-50 p-2 rounded-lg w-fit mb-4 text-red-600"><i data-lucide="ban" class="w-6 h-6"></i></div>
+                    <h3 id="kpi-rejected" class="text-3xl font-bold text-slate-800">0</h3>
+                    <p class="text-xs text-slate-500 mt-1">Descartados / Drop</p>
+                </div>
+            </div>
+
+            <!-- GRÁFICOS DE ANÁLISE (NOVO) -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <!-- Gráfico de Investimento -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 lg:col-span-1">
+                    <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2 text-sm uppercase tracking-wider">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-brand-primary"></i>
+                        Potencial de Investimento
+                    </h3>
+                    <div class="space-y-4 pr-2" id="investment-stats">
+                        <!-- Barras geradas via JS -->
+                        <div class="animate-pulse flex space-x-4">
+                            <div class="flex-1 space-y-4 py-1">
+                                <div class="h-4 bg-slate-100 rounded w-3/4"></div>
+                                <div class="h-4 bg-slate-100 rounded"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Distribuição por Perfil -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 lg:col-span-2">
+                     <h3 class="font-bold text-slate-800 mb-6 flex items-center gap-2 text-sm uppercase tracking-wider">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-brand-primary"></i>
+                        Perfil dos Leads
+                    </h3>
+                    <div class="flex items-end justify-around h-32 gap-4 px-4 border-b border-slate-100 pb-2" id="profile-stats">
+                        <!-- Barras verticais geradas via JS -->
+                    </div>
+                    <div class="flex justify-around mt-2 text-xs text-slate-400 font-medium" id="profile-labels">
+                        <!-- Labels -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABELA DE LEADS -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-10">
+                <div class="p-6 border-b border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-50/50">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                        <i data-lucide="list" class="w-5 h-5 text-slate-400"></i>
+                        Últimos Cadastros
+                    </h3>
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <div class="relative w-full md:w-64">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+                            <input type="text" id="search-input" onkeyup="searchTable()" placeholder="Buscar nome ou whats..." class="pl-10 p-2 border border-slate-300 rounded-lg text-sm w-full focus:border-brand-primary outline-none focus:ring-1 focus:ring-brand-primary transition-all">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                <th class="p-4 font-semibold border-b border-slate-100">Data</th>
+                                <th class="p-4 font-semibold border-b border-slate-100">Nome (Clique para ver)</th>
+                                <th class="p-4 font-semibold border-b border-slate-100">Perfil</th>
+                                <th class="p-4 font-semibold border-b border-slate-100">Investimento</th>
+                                <th class="p-4 font-semibold border-b border-slate-100">Status</th>
+                                <th class="p-4 font-semibold border-b border-slate-100 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leads-table-body" class="text-sm text-slate-700 divide-y divide-slate-100 bg-white">
+                            <!-- Rows inseridas via JS -->
+                            <tr>
+                                <td colspan="6" class="p-8 text-center text-slate-400">
+                                    <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2"></i>
+                                    Carregando dados...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL DE DETALHES DO LEAD -->
+    <div id="lead-modal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center backdrop-blur-sm p-4 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-slide-up transform transition-all">
+            <!-- Header Modal -->
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 leading-none" id="modal-name">Nome do Cliente</h3>
+                        <span class="text-xs text-slate-500" id="modal-id">ID: 123</span>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-full transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <!-- Content Modal -->
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 text-sm" id="modal-content">
+                <!-- Preenchido via JS -->
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="text-xs text-slate-400 flex items-center gap-1">
+                    <i data-lucide="calendar" class="w-3 h-3"></i>
+                    Cadastrado em: <span id="modal-date" class="font-medium text-slate-600">--/--/----</span>
+                </div>
+                <div class="flex gap-3 w-full sm:w-auto">
+                    <button onclick="copyLeadData()" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-brand-primary font-medium transition-all shadow-sm">
+                        <i data-lucide="copy" class="w-4 h-4"></i> Copiar
+                    </button>
+                    <a id="modal-whatsapp-btn" href="#" target="_blank" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-[#25D366] text-white rounded-lg hover:bg-[#20bd5a] font-bold transition-all shadow-sm shadow-green-200">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
+        <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
+        <span id="toast-msg">Ação realizada com sucesso!</span>
+    </div>
+
+    <!-- FIREBASE LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURAÇÃO DO SEU PROJETO
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPTZr0ggMviADTaBQUJ-qzdxNu9M2g2l8",
+            authDomain: "leadsxaropinho.firebaseapp.com",
+            projectId: "leadsxaropinho",
+            storageBucket: "leadsxaropinho.firebasestorage.app",
+            messagingSenderId: "808104124078",
+            appId: "1:808104124078:web:9d54c54ed5f8feb4eed73f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let allLeads = [];
+        let currentLead = null; // Para o modal
+
+        // --- LOGIN ---
+        window.handleLogin = async (e) => {
+            e.preventDefault();
+            const pass = document.getElementById('admin-pass').value;
+            if (pass === 'admin') { 
+                document.getElementById('login-screen').classList.add('hidden');
+                try {
+                    await signInAnonymously(auth);
+                } catch (error) {
+                    console.warn("Aviso: Falha na autenticação anônima.", error.code);
+                }
+                startListening();
+            } else {
+                showToast("Senha incorreta!", true);
+            }
+        };
+
+        // --- MOCK DATA ---
+        function loadMockData() {
+            allLeads = [
+                { id: 'demo1', nome: 'Maria Silva', whatsapp: '11999990000', email: 'maria@teste.com', perfil: 'varejo', investimento: '-', status_lead: 'Varejo', data_criacao: { seconds: Date.now()/1000 } },
+                { id: 'demo2', nome: 'João Souza', whatsapp: '11988887777', email: 'joao@loja.com', perfil: 'atacado', investimento: '200-500', status_lead: 'Pendente Aprovação', metodo_venda: 'Sacoleira', tem_cnpj: 'Nao', data_criacao: { seconds: (Date.now()/1000) - 3600 } },
+                { id: 'demo3', nome: 'Loja Fashion', whatsapp: '21977776666', email: 'contato@fashion.com', perfil: 'lojista', investimento: '1000+', status_lead: 'Atendido / Aprovado', metodo_venda: 'Loja Fisica', tem_cnpj: 'Sim', data_criacao: { seconds: (Date.now()/1000) - 86400 } },
+                { id: 'demo4', nome: 'Pedro Drop', whatsapp: '31966665555', email: 'pedro@drop.com', perfil: 'dropshipping', investimento: '-', status_lead: 'Descartado - Dropshipping', data_criacao: { seconds: (Date.now()/1000) - 172800 } },
+                { id: 'demo5', nome: 'Ana Revendedora', whatsapp: '41955554444', email: 'ana@teste.com', perfil: 'atacado', investimento: 'Sem Capital', status_lead: 'Pendente Aprovação', metodo_venda: 'Revenda Online', tem_cnpj: 'Nao', data_criacao: { seconds: (Date.now()/1000) - 180000 } }
+            ];
+            
+            document.getElementById('demo-banner').classList.remove('hidden');
+            processStats();
+            renderTable(allLeads);
+        }
+
+        // --- LISTENER ---
+        function startListening() {
+            const q = collection(db, "leads_xaropinho");
+
+            onSnapshot(q, (snapshot) => {
+                allLeads = [];
+                snapshot.forEach((doc) => {
+                    allLeads.push({ id: doc.id, ...doc.data() });
+                });
+
+                allLeads.sort((a, b) => {
+                    const dateA = a.data_criacao ? a.data_criacao.seconds : 0;
+                    const dateB = b.data_criacao ? b.data_criacao.seconds : 0;
+                    return dateB - dateA;
+                });
+
+                processStats();
+                renderTable(allLeads);
+            }, (error) => {
+                if (error.code === 'permission-denied' || error.message.includes("Missing or insufficient permissions")) {
+                    console.warn("Permissão de leitura negada. Ativando Modo Demonstração.");
+                    loadMockData();
+                } else {
+                    console.error("Erro:", error);
+                    document.getElementById('leads-table-body').innerHTML = `<tr><td colspan="6" class="p-4 text-center text-red-500">Erro: ${error.message}</td></tr>`;
+                }
+            });
+        }
+
+        // --- PROCESSAR ESTATÍSTICAS (GRÁFICOS) ---
+        function processStats() {
+            // 1. KPIs Simples
+            document.getElementById('kpi-total').innerText = allLeads.length;
+            document.getElementById('kpi-pending').innerText = allLeads.filter(l => l.status_lead && l.status_lead.includes('Pendente')).length;
+            document.getElementById('kpi-approved').innerText = allLeads.filter(l => l.status_lead && (l.status_lead.includes('Atendido') || l.status_lead.includes('Aprovado'))).length;
+            document.getElementById('kpi-rejected').innerText = allLeads.filter(l => l.status_lead && (l.status_lead.includes('Descartado') || l.status_lead.includes('Dropshipping'))).length;
+
+            // 2. Gráfico de Investimento (Barras Horizontais)
+            const investmentCounts = {
+                'Sem Capital': 0,
+                'Até 200': 0,
+                '200-500': 0,
+                'Acima 500': 0
+            };
+
+            allLeads.forEach(l => {
+                // Ignore Varejo and Dropshipping for investment stats as they usually don't have it or it's irrelevant
+                if (l.perfil === 'varejo' || l.perfil === 'dropshipping') return;
+
+                let val = l.investimento || l.investimento_previsto || '';
+                
+                // Normalização atualizada para refletir as opções do formulário
+                if (val.includes('Sem Capital') || val === '') investmentCounts['Sem Capital']++;
+                else if (val.includes('200') && val.includes('Ate')) investmentCounts['Até 200']++;
+                else if (val.includes('200') && val.includes('500')) investmentCounts['200-500']++;
+                else if (val.includes('500') || val.includes('1000') || val.includes('Acima')) investmentCounts['Acima 500']++;
+                else investmentCounts['Sem Capital']++; // Fallback para Sem Capital
+            });
+
+            const invContainer = document.getElementById('investment-stats');
+            invContainer.innerHTML = '';
+            
+            const maxInv = Math.max(...Object.values(investmentCounts)) || 1; // Evita divisão por zero
+
+            for (const [key, value] of Object.entries(investmentCounts)) {
+                // Mostra todas as categorias de investimento para clareza
+                const width = Math.max((value / maxInv) * 100, 5); // Min 5% para visibilidade
+                
+                // Cor diferente para "Sem Capital" para destacar
+                const barColor = key === 'Sem Capital' ? 'bg-slate-300' : 'bg-brand-primary';
+
+                invContainer.innerHTML += `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-medium text-slate-600">${key}</span>
+                            <span class="font-bold text-slate-800">${value}</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                            <div class="${barColor} h-2.5 rounded-full" style="width: ${width}%"></div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 3. Distribuição de Perfil (Barras Verticais)
+            const profileCounts = {
+                'Revenda': allLeads.filter(l => l.perfil === 'atacado' || l.perfil === 'revenda').length,
+                'Lojista': allLeads.filter(l => l.perfil === 'lojista').length,
+                'Drop': allLeads.filter(l => l.perfil === 'dropshipping').length,
+                'Varejo': allLeads.filter(l => l.perfil === 'varejo').length
+            };
+            
+            const profContainer = document.getElementById('profile-stats');
+            const profLabels = document.getElementById('profile-labels');
+            profContainer.innerHTML = '';
+            profLabels.innerHTML = '';
+            
+            const maxProf = Math.max(...Object.values(profileCounts)) || 1;
+
+            const colors = { 'Revenda': 'bg-blue-400', 'Lojista': 'bg-purple-400', 'Drop': 'bg-red-300', 'Varejo': 'bg-slate-300' };
+
+            for (const [key, value] of Object.entries(profileCounts)) {
+                const height = Math.max((value / maxProf) * 100, 5);
+                profContainer.innerHTML += `
+                    <div class="flex flex-col items-center justify-end h-full w-full group relative">
+                        <span class="text-xs font-bold text-slate-700 mb-1 opacity-0 group-hover:opacity-100 transition-opacity absolute -top-5">${value}</span>
+                        <div class="w-full max-w-[40px] ${colors[key]} rounded-t-lg transition-all hover:opacity-80" style="height: ${height}%"></div>
+                    </div>
+                `;
+                profLabels.innerHTML += `<div class="w-full text-center">${key}</div>`;
+            }
+        }
+
+        // --- RENDERIZAR TABELA ---
+        window.renderTable = (leads) => {
+            const tbody = document.getElementById('leads-table-body');
+            tbody.innerHTML = '';
+
+            if (leads.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">Nenhum lead encontrado.</td></tr>`;
+                return;
+            }
+
+            leads.forEach(lead => {
+                let dataFormatada = '---';
+                if (lead.data_criacao) {
+                    dataFormatada = moment.unix(lead.data_criacao.seconds).format('DD/MM/YY');
+                }
+
+                let statusClass = 'bg-slate-100 text-slate-600';
+                let statusText = lead.status_lead || 'Novo';
+
+                if (statusText.includes('Pendente')) statusClass = 'bg-yellow-100 text-yellow-700';
+                else if (statusText.includes('Atendido') || statusText.includes('Aprovado')) statusClass = 'bg-green-100 text-green-700';
+                else if (statusText.includes('Descartado') || statusText.includes('Dropshipping') || statusText.includes('Sem Capital')) statusClass = 'bg-red-100 text-red-700';
+                else if (statusText.includes('Varejo')) statusClass = 'bg-blue-100 text-blue-700';
+
+                const whatsappLink = `https://wa.me/55${(lead.whatsapp || "").replace(/\D/g, '')}`;
+
+                const row = `
+                    <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-50 last:border-0">
+                        <td class="p-4 text-xs text-slate-500 whitespace-nowrap">${dataFormatada}</td>
+                        <td class="p-4">
+                            <!-- NOME CLICÁVEL -->
+                            <div onclick="openModal('${lead.id}')" class="font-bold text-brand-primary cursor-pointer hover:underline text-sm flex items-center gap-1">
+                                ${lead.nome || 'Sem nome'}
+                                <i data-lucide="external-link" class="w-3 h-3 opacity-50"></i>
+                            </div>
+                            <div class="text-xs text-slate-400 mt-0.5">${lead.whatsapp || '--'}</div>
+                        </td>
+                        <td class="p-4">
+                            <span class="block text-xs font-semibold uppercase text-slate-600">${lead.perfil}</span>
+                            ${lead.tem_cnpj === 'Sim' ? '<span class="text-[10px] bg-purple-50 text-purple-600 px-1.5 py-0.5 rounded border border-purple-100 font-bold">CNPJ</span>' : ''}
+                        </td>
+                        <td class="p-4 text-xs text-slate-600 font-medium">
+                            ${lead.investimento_previsto || lead.investimento || '-'}
+                        </td>
+                        <td class="p-4">
+                            <span class="status-badge ${statusClass}">${statusText}</span>
+                        </td>
+                        <td class="p-4 text-right">
+                            <div class="flex justify-end gap-2">
+                                <button onclick="updateStatus('${lead.id}', 'Atendido / Aprovado')" title="Aprovar" class="p-2 bg-white border border-slate-200 text-green-600 rounded-lg hover:bg-green-50 shadow-sm transition-all">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="updateStatus('${lead.id}', 'Descartado / Recusado')" title="Recusar" class="p-2 bg-white border border-slate-200 text-red-600 rounded-lg hover:bg-red-50 shadow-sm transition-all">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+            lucide.createIcons();
+        };
+
+        // --- MODAL LOGIC ---
+        window.openModal = (id) => {
+            currentLead = allLeads.find(l => l.id === id);
+            if(!currentLead) return;
+
+            // Preenche dados
+            document.getElementById('modal-name').innerText = currentLead.nome || 'Sem Nome';
+            document.getElementById('modal-id').innerText = `ID: ${currentLead.id}`;
+            document.getElementById('modal-date').innerText = currentLead.data_criacao ? moment.unix(currentLead.data_criacao.seconds).format('DD/MM/YYYY HH:mm') : '--';
+            
+            // Link WhatsApp
+            const cleanPhone = (currentLead.whatsapp || "").replace(/\D/g, '');
+            document.getElementById('modal-whatsapp-btn').href = `https://wa.me/55${cleanPhone}?text=Ol%C3%A1%20${currentLead.nome},%20vi%20seu%20cadastro%20na%20Rel%C3%B3gio%20Store!`;
+
+            // Conteúdo dinâmico
+            const content = document.getElementById('modal-content');
+            
+            const field = (label, value, icon) => `
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs font-bold uppercase text-slate-400 flex items-center gap-1">
+                        ${icon ? `<i data-lucide="${icon}" class="w-3 h-3"></i>` : ''} ${label}
+                    </span>
+                    <span class="text-slate-800 font-medium break-all border-b border-slate-100 pb-1">${value || '--'}</span>
+                </div>
+            `;
+
+            content.innerHTML = `
+                ${field('E-mail', currentLead.email, 'mail')}
+                ${field('WhatsApp', currentLead.whatsapp, 'phone')}
+                ${field('Perfil', currentLead.perfil, 'user')}
+                ${field('Investimento', currentLead.investimento || currentLead.investimento_previsto, 'dollar-sign')}
+                ${field('Método de Venda', currentLead.metodo_venda, 'shopping-bag')}
+                ${field('Possui CNPJ', currentLead.tem_cnpj, 'briefcase')}
+                ${field('Status Atual', currentLead.status_lead, 'activity')}
+                ${field('Origem', currentLead.origem, 'globe')}
+            `;
+
+            lucide.createIcons();
+            
+            const modal = document.getElementById('lead-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10); // Fade in
+        };
+
+        window.closeModal = () => {
+            const modal = document.getElementById('lead-modal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+            currentLead = null;
+        };
+        
+        // --- COPIAR DADOS ---
+        window.copyLeadData = () => {
+            if(!currentLead) return;
+            
+            const text = `
+*NOVO LEAD - RELÓGIO STORE*
+👤 *Nome:* ${currentLead.nome}
+📱 *Whats:* ${currentLead.whatsapp}
+📧 *Email:* ${currentLead.email}
+💼 *Perfil:* ${currentLead.perfil}
+💰 *Invest:* ${currentLead.investimento || currentLead.investimento_previsto || '-'}
+🏷️ *Venda:* ${currentLead.metodo_venda || '-'}
+🏢 *CNPJ:* ${currentLead.tem_cnpj || 'Não'}
+`.trim();
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast("Dados copiados para área de transferência!");
+            });
+        };
+
+        window.showToast = (msg, isError = false) => {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            toastMsg.innerText = msg;
+            
+            if(isError) toast.classList.replace('bg-slate-800', 'bg-red-600');
+            else toast.classList.replace('bg-red-600', 'bg-slate-800');
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        };
+
+        // --- ATUALIZAR STATUS ---
+        window.updateStatus = async (id, newStatus) => {
+            if(id.startsWith('demo')) {
+                showToast("Modo Demo: Alteração simulada!", true);
+                const leadIndex = allLeads.findIndex(l => l.id === id);
+                if(leadIndex >= 0) {
+                    allLeads[leadIndex].status_lead = newStatus;
+                    renderTable(allLeads);
+                    processStats();
+                }
+                return;
+            }
+
+            if(!confirm(`Confirmar alteração para: ${newStatus}?`)) return;
+            
+            try {
+                const leadRef = doc(db, "leads_xaropinho", id);
+                await updateDoc(leadRef, {
+                    status_lead: newStatus,
+                    data_atualizacao: new Date()
+                });
+                showToast("Status atualizado com sucesso!");
+            } catch (error) {
+                showToast("Erro ao atualizar status", true);
+            }
+        };
+
+        // --- FILTROS & BUSCA (Mesma lógica anterior) ---
+        window.filterLeads = (type) => {
+            let filtered = [];
+            if (type === 'all') filtered = allLeads;
+            else if (type === 'pendente') filtered = allLeads.filter(l => l.status_lead && l.status_lead.includes('Pendente'));
+            else if (type === 'atendido') filtered = allLeads.filter(l => l.status_lead && (l.status_lead.includes('Atendido') || l.status_lead.includes('Aprovado')));
+            else if (type === 'dropshipping') filtered = allLeads.filter(l => l.perfil === 'dropshipping' || (l.status_lead && l.status_lead.includes('Dropshipping')));
+
+            renderTable(filtered);
+            document.getElementById('page-title').innerText = type === 'all' ? 'Visão Geral' : `Filtro: ${type.charAt(0).toUpperCase() + type.slice(1)}`;
+        };
+
+        window.searchTable = () => {
+            const term = document.getElementById('search-input').value.toLowerCase();
+            const filtered = allLeads.filter(l => 
+                (l.nome && l.nome.toLowerCase().includes(term)) || 
+                (l.whatsapp && l.whatsapp.includes(term))
+            );
+            renderTable(filtered);
+        };
+
+    </script>
+</body>
+</html>
