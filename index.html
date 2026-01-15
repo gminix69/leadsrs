@@ -144,7 +144,7 @@
                         <span class="text-xs font-bold text-slate-400 uppercase">Total</span>
                     </div>
                     <h3 id="kpi-total" class="text-3xl font-bold text-slate-800">0</h3>
-                    <p class="text-xs text-slate-500 mt-1">Leads cadastrados</p>
+                    <p id="kpi-total-label" class="text-xs text-slate-500 mt-1">Leads cadastrados</p>
                 </div>
 
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
@@ -347,21 +347,55 @@
             renderTable(allLeads);
         }
 
-        // --- LISTENER ---
+        // --- LISTENER COM DEDUPLICAÇÃO ---
         function startListening() {
             const q = collection(db, "leads_xaropinho");
 
             onSnapshot(q, (snapshot) => {
-                allLeads = [];
+                let rawLeads = [];
                 snapshot.forEach((doc) => {
-                    allLeads.push({ id: doc.id, ...doc.data() });
+                    rawLeads.push({ id: doc.id, ...doc.data() });
                 });
 
-                allLeads.sort((a, b) => {
+                // 1. Ordena por Data (Mais recente primeiro)
+                rawLeads.sort((a, b) => {
                     const dateA = a.data_criacao ? a.data_criacao.seconds : 0;
                     const dateB = b.data_criacao ? b.data_criacao.seconds : 0;
                     return dateB - dateA;
                 });
+
+                // 2. Filtro de Duplicatas (Mantém o mais recente de cada WhatsApp)
+                const seenKeys = new Set();
+                const uniqueLeads = [];
+                let duplicatesCount = 0;
+
+                for (const lead of rawLeads) {
+                    // Chave única: WhatsApp (apenas números) ou Email como fallback
+                    let key = lead.whatsapp ? lead.whatsapp.replace(/\D/g, '') : null;
+                    if (!key && lead.email) key = lead.email.trim().toLowerCase();
+                    
+                    if (!key) {
+                        uniqueLeads.push(lead); // Sem identificador, mantém por segurança
+                        continue;
+                    }
+
+                    if (seenKeys.has(key)) {
+                        duplicatesCount++; // Conta como duplicado e não adiciona na lista final
+                    } else {
+                        seenKeys.add(key);
+                        uniqueLeads.push(lead);
+                    }
+                }
+
+                allLeads = uniqueLeads; // Atualiza a lista principal apenas com únicos
+
+                // Atualiza o texto do KPI Total com info de duplicados
+                const totalLabel = document.getElementById('kpi-total-label');
+                if (duplicatesCount > 0) {
+                    totalLabel.innerHTML = `Leads únicos <span class="text-orange-500 font-semibold" title="Cadastros repetidos foram ocultados automaticamente">(+${duplicatesCount} duplicados ocultos)</span>`;
+                } else {
+                    totalLabel.innerText = "Leads únicos cadastrados";
+                }
 
                 processStats();
                 renderTable(allLeads);
